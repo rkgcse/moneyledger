@@ -776,7 +776,10 @@
 
     save();
     renderCards();
+    document.getElementById("clientForm").reset();
+    editingId = null;
     closeModal();
+
   }
 
   function markPaid(id) {

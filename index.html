@@ -473,13 +473,12 @@
     <div class="legend-item"><div class="legend-dot" style="background:#2dd4bf"></div> 30+ days</div>
   </div>
 
-  <div class="cards-grid" id="cardsGrid">
-    <div class="empty-state" id="emptyState">
-      <div class="icon">💰</div>
-      <h3>No clients yet</h3>
-      <p>Click "Add Client" to start tracking your loans.</p>
-    </div>
+  <div class="empty-state" id="emptyState">
+    <div class="icon">💰</div>
+    <h3>No clients yet</h3>
+    <p>Click "Add Client" to start tracking your loans.</p>
   </div>
+  <div class="cards-grid" id="cardsGrid"></div>
 </main>
 
 <!-- MODAL -->
@@ -599,16 +598,15 @@
     // sort by days remaining ascending
     const sorted = [...clients].sort((a, b) => getDaysRemaining(a.dueDate) - getDaysRemaining(b.dueDate));
 
+    grid.innerHTML = '';
+
     if (sorted.length === 0) {
-      grid.innerHTML = '';
-      grid.appendChild(empty);
       empty.style.display = '';
       updateStats();
       return;
     }
-    empty.style.display = 'none';
 
-    grid.innerHTML = '';
+    empty.style.display = 'none';
     sorted.forEach(c => {
       const days = getDaysRemaining(c.dueDate);
       const urg = getUrgencyColor(days);
@@ -776,10 +774,11 @@
 
     save();
     renderCards();
-    document.getElementById("clientForm").reset();
-    editingId = null;
-    closeModal();
+    closeModal(); // ✅ Fixed: removed the broken document.getElementById("clientForm").reset() call
+  }
 
+  function editClient(id) {
+    openModal(id);
   }
 
   function markPaid(id) {
@@ -827,10 +826,31 @@
   }
 
   function deleteClient(id) {
-    if (!confirm('Delete this client?')) return;
-    clients = clients.filter(c => c.id !== id);
-    save();
-    renderCards();
+    const client = clients.find(c => c.id === id);
+    if (!client) return;
+
+    const existing = document.getElementById('deleteConfirm');
+    if (existing) existing.remove();
+
+    const dialog = document.createElement('div');
+    dialog.id = 'deleteConfirm';
+    dialog.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1c2030;border:1px solid #f87171;border-radius:12px;padding:16px 20px;z-index:999;box-shadow:0 8px 32px rgba(0,0,0,0.6);display:flex;align-items:center;gap:14px;font-family:\'DM Mono\',monospace;font-size:13px;white-space:nowrap';
+    dialog.innerHTML = `
+      <span style="color:#e8eaf0">Delete <strong style="color:#f87171">${escHtml(client.name)}</strong>?</span>
+      <button id="confirmYes" style="background:#f87171;color:#000;border:none;padding:7px 16px;border-radius:7px;font-family:'Syne',sans-serif;font-weight:700;font-size:12px;cursor:pointer">Delete</button>
+      <button id="confirmNo" style="background:#272d3f;color:#7a8099;border:1px solid #272d3f;padding:7px 14px;border-radius:7px;font-family:'DM Mono',monospace;font-size:12px;cursor:pointer">Cancel</button>
+    `;
+    document.body.appendChild(dialog);
+
+    document.getElementById('confirmYes').onclick = () => {
+      clients = clients.filter(c => c.id !== id);
+      save();
+      renderCards();
+      dialog.remove();
+    };
+    document.getElementById('confirmNo').onclick = () => dialog.remove();
+
+    setTimeout(() => { if (dialog.parentNode) dialog.remove(); }, 6000);
   }
 
   function escHtml(str) {
@@ -842,20 +862,11 @@
     if (e.target === this) closeModal();
   });
 
-  // seed sample data if empty
-  if (clients.length === 0) {
-    const today = new Date();
-    const d = (offset) => {
-      const dt = new Date(today);
-      dt.setDate(dt.getDate() + offset);
-      return dt.toISOString().split('T')[0];
-    };
-    clients = [
-      { id: uid(), name: 'Arjun Mehta', phone: '919876543210', amount: 50000, rate: 2, startDate: d(-45), dueDate: d(2), notes: 'Gold collateral', paidThisCycle: false, paymentHistory: [] },
-      { id: uid(), name: 'Priya Kapoor', phone: '919988776655', amount: 120000, rate: 1.5, startDate: d(-30), dueDate: d(5), notes: '', paidThisCycle: false, paymentHistory: [] },
-      { id: uid(), name: 'Suresh Rathi', phone: '919911223344', amount: 30000, rate: 3, startDate: d(-20), dueDate: d(14), notes: 'Second loan', paidThisCycle: false, paymentHistory: [] },
-      { id: uid(), name: 'Kavita Singh', phone: '', amount: 75000, rate: 2.5, startDate: d(-10), dueDate: d(35), notes: 'Shop owner', paidThisCycle: false, paymentHistory: [] },
-    ];
+  // Clear any previously seeded sample data
+  const demoNames = ['Arjun Mehta', 'Priya Kapoor', 'Suresh Rathi', 'Kavita Singh'];
+  const hadDemo = clients.some(c => demoNames.includes(c.name));
+  if (hadDemo) {
+    clients = clients.filter(c => !demoNames.includes(c.name));
     save();
   }
 
